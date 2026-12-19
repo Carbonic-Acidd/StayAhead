@@ -1,24 +1,30 @@
-import { useCallback, type CSSProperties } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
 import type { Tables } from '../../../shared/database.types';
 import { addDays, todayIn, utcToZoned, zonedToUtc } from '../../../shared/time';
 import { useCached } from '../../lib/cache';
 import { useHiddenItems } from '../../lib/data-events';
-import { formatDate, formatTime } from '../../lib/format';
+import { splitName } from '../../lib/class-name';
+import { formatDate } from '../../lib/format';
 import { navigate } from '../../lib/router';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../lib/use-profile';
 import { DEFAULT_COLOR } from './build-items';
+import { dueIn, dueWhen, groupDue } from './due-groups';
+import { dueVariant } from './due-soon-variant';
 
 type Due = Tables<'coursework'> & { classes: { name: string; color: string } | null };
 const OVERDUE_DAYS = 14;
 const AHEAD_DAYS = 7;
+const KIND_LABEL: Record<string, string> = { assignment: 'Assignment', quiz: 'Quiz', exam: 'Exam', project: 'Project' };
 
 /**
  * What's due: unfinished coursework from the last two weeks (overdue) through the next seven days.
- * Phone home screen above the agenda; laptop sidebar. Tapping a row opens it, where Mark done is; anything marked
+ * Phone home screen above the agenda; laptop sidebar. Each row: the title, its class code and type, and when; the
+ * layout (sections per day, a ledger, or countdown badges) comes from due-soon-variant.ts. Tapping a row opens it, where Mark done is; anything marked
  * done anywhere leaves the list, and comes back if it's marked not done (every change calls notifyDataChanged).
  */
 export function DueSoon({ variant }: { variant: 'home' | 'side' }) {
+  const [layout] = useState(dueVariant);
   const tz = useProfile()?.timezone;
   const today = tz && todayIn(tz);
   const load = useCallback(async () => {
@@ -42,34 +48,55 @@ export function DueSoon({ variant }: { variant: 'home' | 'side' }) {
 
   if (!tz || !today || !items) return null;
   const now = new Date();
-  const when = (due: Date) => {
-    const date = utcToZoned(due, tz).date;
-    const day = date === today ? 'Today' : date === addDays(today, 1) ? 'Tomorrow' : formatDate(date, date < addDays(today, 7) && date > today ? { weekday: 'long' } : { month: 'short', day: 'numeric' });
-    return `${day}, ${formatTime(due, tz)}`;
-  };
   const overdue = items.filter((i) => new Date(i.due_at) < now).length;
+  // Countdown is one flat list; days and ledger split it into Overdue and one section per day.
+  const groups = layout === 'countdown' ? [{ key: 'all', label: '', date: null, items }] : groupDue(items, today, tz, now);
 
   return (
-    <section className={`due due-${variant}`} aria-label="Due soon" data-settle>
+    <section className={`due due-${variant} due-v-${layout}`} aria-label="Due soon" data-settle>
       <h2 className="due-title">
         Due soon
         {overdue > 0 && <span className="due-overdue">{overdue} overdue</span>}
       </h2>
       {!items.length && <p className="due-empty">Nothing due in the next 7 days.</p>}
       {items.length > 0 && <ul className="due-list">
-        {items.map((i) => {
-          const due = new Date(i.due_at);
-          const late = due < now;
-          const day = utcToZoned(due, tz).date;
-          return (
-            <li key={i.id} data-item-id={i.id} style={{ '--c': i.classes?.color ?? DEFAULT_COLOR } as CSSProperties}>
-              <button type="button" className="due-open" onClick={() => openDue(day, i.id)}>
-                <span className="due-name">{i.title}</span>
-                <span className={`due-when${late ? ' late' : ''}`}>{late ? `Overdue, ${formatDate(day, { month: 'short', day: 'numeric' })}` : when(due)}</span>
-              </button>
-            </li>
-          );
-        })}
+        {groups.map((g) => (
+          <li key={g.key} className={`due-group${g.key === 'overdue' ? ' late' : ''}`}>
+            {layout === 'days' && (
+              <h3 className="due-day">{g.label}{g.date && g.label !== g.date && <span className="due-date">{g.date}</span>}</h3>
+            )}
+            {layout === 'ledger' && (
+              // The stamp: weekday over the day number, or "Late" for everything overdue.
+              <h3 className="due-stamp" aria-label={g.key === 'overdue' ? 'Overdue' : `${g.label}${g.date && g.label !== g.date ? `, ${g.date}` : ''}`}>
+                {g.key === 'overdue'
+                  ? <span className="due-stamp-day">Late</span>
+                  : <><span className="due-stamp-day">{g.label === 'Today' ? 'Today' : formatDate(g.key, { weekday: 'short' })}</span><span className="due-stamp-num">{Number(g.key.slice(8))}</span></>}
+              </h3>
+            )}
+            <ul className="due-rows">
+              {g.items.map((i) => {
+                const due = new Date(i.due_at);
+                const late = due < now;
+                const day = utcToZoned(due, tz).date;
+                const code = i.classes && (splitName(i.classes.name).code ?? i.classes.name);
+                return (
+                  <li key={i.id} data-item-id={i.id} style={{ '--c': i.classes?.color ?? DEFAULT_COLOR } as CSSProperties}>
+                    <button type="button" className="due-open" onClick={() => openDue(day, i.id)}>
+                      {layout === 'countdown' && <span className={`due-in${late ? ' late' : ''}`}>{dueIn(due, now, tz)}</span>}
+                      <span className="due-text">
+                        <span className="due-name">{i.title}</span>
+                        <span className="due-meta">{[code, KIND_LABEL[i.kind]].filter(Boolean).join(' · ')}</span>
+                      </span>
+                      <span className={`due-when${late ? ' late' : ''}`}>
+                        {dueWhen(due, today, tz, now, layout === 'countdown')}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
       </ul>}
     </section>
   );

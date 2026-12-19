@@ -31,6 +31,12 @@ const SHOT_COURSES = [
   { canvas_course_id: 990003, name: 'ENGW1111FirstYearWriting.SEC04', class_id: null },
 ];
 
+// More coursework for the Due soon shots: an exam tomorrow and a project later in the week.
+const DUE_SHOTS = [
+  { class_id: CS_ID, kind: 'exam', title: 'Screenshot exam', due_at: zonedToUtc(addDays(today, 1), '18:00', 'America/New_York').toISOString(), duration_minutes: 90 },
+  { class_id: CS_ID, kind: 'project', title: 'Screenshot project', due_at: zonedToUtc(addDays(today, 4), '23:59', 'America/New_York').toISOString() },
+];
+
 // `full` shoots the whole page instead of the first screenful.
 const SCREENS: [name: string, path: string, ready: (page: Page) => Promise<void>, full?: boolean][] = [
   ['month', '/?view=month', (p) => expect(p.locator('.month')).toBeVisible()],
@@ -88,6 +94,13 @@ const SCREENS: [name: string, path: string, ready: (page: Page) => Promise<void>
   }, true],
   // A new exam for MATH 2331 opened from a class meeting: the meeting's chip is picked under "In place of class".
   ['coursework-in-class', `/coursework/new?class=${MATH_ID}&date=${QUIZ.date}&time=10:30&kind=exam`, (p) => expect(p.getByRole('heading', { level: 1, name: 'New coursework' })).toBeVisible()],
+  // Due soon in each of its three layouts (due-soon-variant.ts), with an exam and a project added for the shots.
+  // ?due= is remembered on the device, so the default one goes last.
+  ...(['days', 'countdown', 'ledger'] as const).map((v): (typeof SCREENS)[number] => [`due-soon-${v}`, `/?view=month&due=${v}`, async (p) => {
+    const due = p.getByRole('region', { name: 'Due soon' });
+    await expect(due.getByText('Screenshot exam')).toBeVisible();
+    await due.scrollIntoViewIfNeeded();
+  }]),
   // A quiz on a MATH 2331 day takes the class's place (the quiz is added for this shot and removed after).
   ['day-quiz', `/?view=day&date=${QUIZ.date}`, (p) => expect(p.getByText('Screenshot quiz').first()).toBeVisible()],
 ];
@@ -100,6 +113,8 @@ test('screenshots of the main screens', async ({ page }, info) => {
   await service.from('profiles').update({ last_canvas_sync_at: new Date().toISOString() }).eq('user_id', DEV_USER_ID);
   await service.from('coursework').delete().eq('user_id', DEV_USER_ID).eq('title', 'Screenshot quiz');
   await service.from('coursework').insert({ user_id: DEV_USER_ID, class_id: MATH_ID, kind: 'quiz', title: 'Screenshot quiz', due_at: QUIZ.start });
+  await service.from('coursework').delete().eq('user_id', DEV_USER_ID).in('title', DUE_SHOTS.map((d) => d.title));
+  await service.from('coursework').insert(DUE_SHOTS.map((d) => ({ ...d, user_id: DEV_USER_ID })));
   await service.from('review_items').delete().eq('user_id', DEV_USER_ID).in('external_key', ['canvas:screenshot-quiz', 'syllabus:screenshot-past-due']);
   await service.from('review_items').insert([
     {
@@ -170,6 +185,7 @@ test('screenshots of the main screens', async ({ page }, info) => {
     await page.context().setOffline(false);
   });
   await service.from('coursework').delete().eq('user_id', DEV_USER_ID).eq('title', 'Screenshot quiz');
+  await service.from('coursework').delete().eq('user_id', DEV_USER_ID).in('title', DUE_SHOTS.map((d) => d.title));
   await service.from('review_items').delete().eq('user_id', DEV_USER_ID).in('external_key', ['canvas:screenshot-quiz', 'syllabus:screenshot-past-due']);
   await service.from('canvas_courses').delete().eq('user_id', DEV_USER_ID).in('canvas_course_id', SHOT_COURSES.map((c) => c.canvas_course_id));
 });

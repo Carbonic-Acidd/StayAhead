@@ -893,30 +893,73 @@ button.agenda-date { min-height: 32px; align-items: center; }
 .btn.done-btn { min-height: 50px; font-size: var(--text-base); }
 .sheet-actions .undo-add { align-self: center; min-height: 44px; padding: 0 8px; }
 
-/* Due soon: the to-do list on paper (phone home + laptop sidebar). Overdue says so in words, not just red. */
+/* Due soon: the to-do list on paper (phone home + laptop sidebar). Overdue says so in words, not just red.
+   Every row: title, then its class code and type in small gray, then when. Three layouts (due-soon-variant.ts):
+   days (a heading and a card per day), ledger (one card, a date stamp down the left), countdown (flat, a time-left badge). */
 .due { margin: 24px 0 4px; }
 .due-title { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 8px; font-size: var(--text-lg); font-weight: 800; }
 .due-overdue { font-size: var(--text-sm); font-weight: 700; color: var(--danger); }
-.due-list { list-style: none; margin: 0; padding: 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-card); overflow: hidden; }
+.due-list, .due-rows { list-style: none; margin: 0; padding: 0; }
 .due-empty { margin: 0 2px; color: var(--ink-soft); font-size: var(--text-md); }
 .due-side .due-empty { margin: 0 10px; font-size: var(--text-sm); }
 /* Each row carries its class color as an edge; tap opens the item (Mark done lives in its sheet). */
-.due-list li { display: flex; align-items: stretch; min-height: 54px; box-shadow: inset 4px 0 0 var(--c); }
-.due-list li + li { border-top: 1px solid var(--rule); }
-.due-open { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 15px 14px 13px 18px; border: none; background: none; text-align: left; font: inherit; color: var(--ink); }
+.due-rows > li { display: flex; align-items: stretch; min-height: 54px; box-shadow: inset 4px 0 0 var(--c); }
+.due-rows > li + li { border-top: 1px solid var(--rule); }
+.due-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 18px; border: none; background: none; text-align: left; font: inherit; color: var(--ink); }
 @media (hover: hover) { .due-open:hover { background: color-mix(in srgb, var(--sheet-2) 60%, transparent); } }
-.due-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.due-when { flex: none; font-size: var(--text-sm); color: var(--ink-soft); }
+.due-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.due-name { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.due-meta { min-width: 0; font-size: var(--text-sm); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.due-meta:empty { display: none; }
+.due-when { flex: none; font-size: var(--text-sm); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .due-when.late { color: var(--danger); font-weight: 700; }
+
+/* days: a small heading over each day's card; Overdue's heading and card edge go red. */
+.due-v-days .due-group + .due-group { margin-top: 14px; }
+.due-day { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 6px; font-size: var(--text-sm); font-weight: 800; color: var(--ink); }
+.due-date { font-weight: 600; color: var(--ink-soft); }
+.due-group.late .due-day { color: var(--danger); }
+.due-v-days .due-rows, .due-v-ledger .due-list, .due-v-countdown .due-rows { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-card); overflow: hidden; }
+.due-v-days .due-group.late .due-rows { border-color: color-mix(in srgb, var(--danger) 35%, var(--rule)); }
+
+/* ledger: one card; each day a band with its stamp (weekday over the date) on the left and its rows beside it. */
+.due-v-ledger .due-group { display: flex; align-items: stretch; }
+.due-v-ledger .due-group + .due-group { border-top: 1px solid var(--rule); }
+.due-stamp { flex: none; width: 54px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; margin: 0; padding: 12px 0 10px; border-right: 1px solid var(--rule); background: var(--sheet-2); }
+.due-stamp-day { font-size: var(--text-xs); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.due-stamp-num { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 800; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.due-group.late .due-stamp { background: color-mix(in srgb, var(--danger) var(--tint), var(--sheet)); }
+.due-group.late .due-stamp-day { color: var(--danger); }
+.due-v-ledger .due-rows { flex: 1; min-width: 0; }
+.due-v-ledger .due-open { padding-left: 16px; }
+
+/* countdown: a badge tinted in the class color says how long is left ("5h", "2d"); late is red and says so. */
+.due-in { flex: none; min-width: 44px; padding: 5px 6px; border-radius: var(--r-control); background: color-mix(in srgb, var(--c) var(--tint), var(--sheet)); font-size: var(--text-sm); font-weight: 800; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; }
+.due-in.late { background: color-mix(in srgb, var(--danger) var(--tint), var(--sheet)); color: var(--danger); }
+.due-v-countdown .due-rows > li { box-shadow: none; }
+.due-v-countdown .due-open { padding-left: 12px; }
+
+/* Laptop sidebar: narrow, no cards, the when line under the title. */
 .due-side { margin: 22px 0 0; min-height: 0; overflow: auto; }
 .due-side .due-title { font-size: var(--text-md); margin: 0 10px 6px; }
-.due-side .due-list { background: none; border: none; border-radius: 0; }
-.due-side .due-list li { min-height: 0; }
-.due-side .due-list li + li { border-top: 1px solid var(--rule); }
-.due-side .due-list li { box-shadow: inset 3px 0 0 var(--c); }
-.due-side .due-open { flex-direction: column; gap: 0; padding: 7px 8px 7px 13px; }
+.due-side .due-rows, .due-side.due-v-ledger .due-list, .due-side.due-v-days .due-rows { background: none; border: none; border-radius: 0; }
+.due-side .due-rows > li { min-height: 0; box-shadow: inset 3px 0 0 var(--c); }
+.due-side .due-open { gap: 0 8px; padding: 7px 8px 7px 13px; flex-wrap: wrap; align-items: baseline; }
+.due-side .due-text { flex-basis: 100%; }
 .due-side .due-name { font-size: var(--text-sm); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.due-side .due-when { font-size: var(--text-xs); }
+.due-side .due-meta, .due-side .due-when { font-size: var(--text-xs); }
+.due-side .due-when { flex-basis: 100%; }
+.due-side.due-v-countdown .due-when { display: none; } /* the badge says how long; no room for both */
+.due-side.due-v-days .due-group + .due-group { margin-top: 10px; }
+.due-side .due-day { margin: 0 10px 3px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+.due-side .due-stamp, .due-side .due-group.late .due-stamp { width: 38px; padding: 7px 0; background: none; }
+.due-side .due-stamp-num { font-size: var(--text-md); }
+.due-side.due-v-ledger .due-group + .due-group { border-top: 1px solid var(--rule); }
+.due-side.due-v-ledger .due-rows > li { box-shadow: inset 3px 0 0 var(--c); }
+.due-side .due-in { min-width: 34px; padding: 2px 4px; font-size: var(--text-xs); }
+.due-side.due-v-countdown .due-rows > li { box-shadow: none; }
+.due-side.due-v-countdown .due-open { flex-wrap: nowrap; align-items: flex-start; padding-left: 10px; }
+.due-side.due-v-countdown .due-text { flex-basis: auto; }
 .hidden-note { display: flex; align-items: center; gap: 8px; margin: -2px 2px 10px; color: var(--ink-soft); font-size: var(--text-sm); }
 .hidden-note .text-button { min-height: 44px; padding: 0; font-size: var(--text-sm); }
 /* Hour grid (laptop week/day, >= 1000px) */
