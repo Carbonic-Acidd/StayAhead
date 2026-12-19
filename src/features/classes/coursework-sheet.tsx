@@ -3,6 +3,7 @@ import type { Tables } from '../../../shared/database.types';
 import { Field } from '../../components/field';
 import { Icon } from '../../components/icon';
 import { Modal } from '../../components/modal';
+import { ProgressControl } from '../../components/progress-control';
 import { notifyDataChanged } from '../../lib/data-events';
 import { formatDateTime, formatDuration, formatTime } from '../../lib/format';
 import { OFFLINE_EDIT, useOnline } from '../../lib/online';
@@ -48,9 +49,16 @@ export function CourseworkSheet({ work, color, tz, onClose }: { work: Tables<'co
     <Modal title={work.title} head={head} onClose={onClose}>
       <div className={`item-fields${work.is_completed ? ' done' : ''}`}>
         {work.kind === 'exam' && work.duration_minutes != null && <Field label="Length">{formatDuration(work.duration_minutes)}</Field>}
-        {work.kind === 'project' && work.progress != null && <Field label="Progress"><progress max={100} value={work.progress} /> {work.progress}%</Field>}
+        {work.kind === 'project' && work.is_completed && work.progress != null && <Field label="Progress"><progress max={100} value={work.progress} /> {work.progress}%</Field>}
         <Field label="Details">{work.details}</Field>
       </div>
+      {work.kind === 'project' && !work.is_completed && (
+        <ProgressControl value={work.progress} color={color} disabled={busy || offline} onSave={async (progress) => {
+          const { error } = await supabase.from('coursework').update({ progress }).eq('id', work.id);
+          if (error) throw error;
+          notifyDataChanged();
+        }} />
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       {offline && <p className="offline-note" role="status">{OFFLINE_EDIT}</p>}
       <div className="sheet-actions">

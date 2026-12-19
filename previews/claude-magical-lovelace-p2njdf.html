@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress on the sheet</title>
+<style>
+:root {
+  --cream: #fcf8ec; --pencil: #fcd056; --eraser-pink: #f09a92; --graphite-gray: #919191; --charcoal: #343434;
+  --paper: var(--cream); --sheet: #fffdf7; --sheet-2: #f5efdf; --ink: var(--charcoal); --ink-soft: #5e5d58; --ink-faint: #6f6d66;
+  --rule: #e9e2cf; --graphite: var(--graphite-gray); --accent: var(--pencil); --accent-soft: #fdeaa8; --on-accent: var(--charcoal);
+  --outline: var(--charcoal); --action: #7a5800; --eraser: var(--eraser-pink); --eraser-soft: #fbe1dc; --danger: #b3261e; --ok: #2f7d4f;
+  --focus: var(--charcoal); --shadow: 0 1px 2px rgb(52 52 52 / 0.06), 0 10px 28px rgb(52 52 52 / 0.1);
+  --font: 'Atkinson Hyperlegible Next', system-ui, sans-serif; --font-display: ui-rounded, 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-md: 0.9375rem; --text-base: 1rem; --text-lg: 1.0625rem; --text-xl: 1.375rem;
+  --r-chip: 6px; --r-control: 10px; --r-card: 14px; --r-sheet: 22px; --line: 2px; --drop: 0 2px 0 var(--outline);
+  --dur-fast: 120ms; --dur: 200ms; --dur-slow: 260ms; --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); font-size: var(--text-base); line-height: 1.45; color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: 0.45; cursor: default; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+a { color: var(--ink); text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+.icon { flex: none; display: block; }
+.error { color: var(--danger); }
+.done { color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* --- copied from src/app/styles.css --- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--rule); border-radius: var(--r-control); background: var(--sheet); color: var(--ink); font-weight: 600; font-size: var(--text-md); text-decoration: none; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border: var(--line) solid var(--outline); box-shadow: var(--drop); font-weight: 800; }
+.btn.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 var(--outline); }
+.btn.block { width: 100%; }
+.icon-button { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border: none; border-radius: 12px; background: none; color: var(--ink); }
+.modal { width: 100%; max-width: 520px; background: var(--sheet); color: var(--ink); border-radius: var(--r-sheet); padding: 6px 20px 20px; box-shadow: var(--shadow); }
+.modal-grip { width: 38px; height: 5px; border-radius: 3px; background: var(--rule); margin: 4px auto 6px; }
+.modal-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.modal-head > :first-child:not(.close) { flex: 1; min-width: 0; }
+.modal .close { margin: 2px -8px 0 auto; background: var(--sheet-2); border-radius: 50%; width: 42px; height: 42px; }
+.field { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }
+.field:first-child { border-top: none; }
+.field-label { color: var(--ink-soft); font-size: 0.875rem; padding-top: 1px; }
+.field-value { min-width: 0; overflow-wrap: anywhere; }
+.item-head { display: flex; gap: 12px; padding-top: 2px; }
+.item-head .edge { width: 5px; border-radius: 3px; background: var(--c); flex: none; }
+.item-kind { font-size: var(--text-sm); font-weight: 600; color: var(--ink-soft); }
+.item-head .item-title { padding: 0; margin-top: 2px; font-size: var(--text-xl); line-height: 1.2; overflow-wrap: anywhere; }
+.item-when { color: var(--ink); margin-top: 4px; font-size: var(--text-md); }
+.item-fields { margin: 18px 0 4px; }
+.item-fields progress { accent-color: var(--ink); vertical-align: middle; }
+/* Project progress on the sheet (src/components/progress-control.tsx). Filled in the item's color; three variants. */
+.progress-ctl { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+.pc-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.pc-title { color: var(--ink-soft); font-size: 0.875rem; }
+.pc-value { font-weight: 800; font-variant-numeric: tabular-nums; }
+.progress-ctl.full .pc-value { color: var(--ok); }
+/* Notches: ten cells of 10%, one tap fills up to a cell. */
+.pc-notches { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.pc-notch {
+  height: 40px; min-width: 0; padding: 0; border-radius: 6px;
+  border: 1.5px solid var(--rule); background: var(--sheet-2);
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.pc-notch.on { background: var(--c); border-color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
+.pc-notch.part { background: linear-gradient(90deg, var(--c) 50%, var(--sheet-2) 50%); border-color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
+.pc-notch:active:not(:disabled) { transform: scaleY(0.88); }
+.pc-notch:disabled { opacity: 0.55; }
+/* Slider: a native range, 5% steps, its track filled up to the thumb. */
+.pc-slider {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 36px; margin: 0;
+  background: transparent; touch-action: pan-y;
+}
+.pc-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--c) var(--p), var(--sheet-2) var(--p)); border: 1.5px solid var(--rule); }
+.pc-slider::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--c) var(--p), var(--sheet-2) var(--p)); border: 1.5px solid var(--rule); }
+.pc-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10.5px; border-radius: 50%; background: var(--sheet); border: var(--line) solid var(--outline); box-shadow: var(--drop); }
+.pc-slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--sheet); border: var(--line) solid var(--outline); box-shadow: var(--drop); }
+.pc-slider:disabled { opacity: 0.55; }
+/* Stepper: − and + by 10 around a bar. */
+.pc-stepper { display: flex; align-items: center; gap: 10px; }
+.pc-step {
+  flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 1.5px solid var(--rule); border-radius: var(--r-control); background: var(--sheet); color: var(--ink);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.pc-step:active:not(:disabled) { transform: translateY(1px); }
+.pc-step:disabled { color: var(--ink-faint); opacity: 0.55; }
+.pc-track { flex: 1; height: 12px; border-radius: 6px; background: var(--sheet-2); border: 1.5px solid var(--rule); overflow: hidden; }
+.pc-fill { display: block; height: 100%; width: var(--p); background: var(--c); transition: width 220ms var(--ease); }
+.pc-error { margin: 8px 0 0; }
+.sheet-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+.sheet-actions .secondary { display: flex; gap: 8px; flex-wrap: wrap; }
+.sheet-actions .secondary .btn { flex: 1; }
+.btn.done-btn { min-height: 50px; font-size: var(--text-base); }
+/* --- preview page only --- */
+.page { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
+.page h1 { font-family: var(--font-display); font-weight: 800; font-size: 1.9rem; letter-spacing: -0.02em; }
+.page h2.sec { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; margin: 36px 0 10px; }
+.lede { max-width: 760px; color: var(--ink-soft); }
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-card); padding: 14px 18px; }
+.files { margin: 0; padding-left: 18px; } .files li { margin: 4px 0; } code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--sheet-2); padding: 1px 5px; border-radius: 5px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 20px; align-items: start; }
+.variant h3 { font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.variant p.desc { margin: 4px 0 12px; color: var(--ink-soft); font-size: var(--text-md); min-height: 3em; }
+.badge { font-size: var(--text-xs); font-weight: 800; background: var(--accent); border: 1.5px solid var(--outline); border-radius: 999px; padding: 1px 8px; }
+.log { font-size: var(--text-xs); color: var(--ink-faint); margin-top: 8px; min-height: 1.4em; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 16px; }
+.toolbar label { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-md); }
+.ba { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 20px; }
+.ba h3 { font-size: 0.95rem; color: var(--ink-soft); margin-bottom: 8px; }
+pre { background: var(--sheet-2); border-radius: var(--r-control); padding: 12px; overflow: auto; font-size: 0.85rem; }
+body.rm *, body.rm *::before, body.rm *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Set a project’s progress from its sheet</h1>
+  <p class="lede">Project progress (0–100%) could only be changed by opening <b>Edit</b>, typing a number into the form and saving. Now the sheet you already open from the calendar, Due soon or a class page has a progress control right on it. The bar changes on tap and saves itself a moment later. It isn’t counted as an edit, so quick-add Undo stays available.</p>
+
+  <h2 class="sec">Why this category and this idea</h2>
+  <div class="card">
+    <p style="margin:0 0 8px"><b>Category: feature.</b> In the rotation, the last auto PRs were <i>animation</i> (#35) and <i>ui-redesign</i> (#34). Feature had no auto-labelled PR, so it was the least recently done.</p>
+    <p style="margin:0">The PRD makes project progress a first-class field (“projects also show a progress measure”), but changing it meant opening the full form. A student checks in on a long project several times a week, so “I’m about half done” should take one tap. It doesn’t overlap open or past ideas: #33 (syllabus reading screen), #34 (Due soon layouts), #35 (calendar turn motion), #27 (Inbox), and the settings and quick-add fixes.</p>
+  </div>
+
+  <h2 class="sec">Files changed</h2>
+  <div class="card"><ul class="files">
+    <li><code>src/components/progress-control.tsx</code> (new): the control, with three variants, a 450ms debounced save, a save on close, and a revert if the save fails.</li>
+    <li><code>src/components/progress-value.ts</code> (new): pure rules for notches, steps, labels and the <b>variant switch</b>.</li>
+    <li><code>src/components/progress-value.test.ts</code> (new): unit tests for those rules and the switch.</li>
+    <li><code>src/components/icon.tsx</code>: adds a <code>minus</code> icon for the stepper.</li>
+    <li><code>src/features/calendar/item-popup.tsx</code>: open projects show the control. Done projects keep the plain Progress field.</li>
+    <li><code>src/features/classes/coursework-sheet.tsx</code>: the same on the class page’s sheet.</li>
+    <li><code>src/app/styles.css</code>: <code>.progress-ctl</code> styles for all three variants.</li>
+    <li><code>tests/e2e/core.spec.ts</code>: new test. Tapping saves once, the value saves on close, <code>is_edited</code> stays false, and a done project shows the plain field.</li>
+    <li><code>DECISIONS.md</code>: records the choices.</li>
+  </ul></div>
+
+  <h2 class="sec">Before / after</h2>
+  <div class="ba">
+    <div><h3>Before: read-only, and change it via Edit → form → Save</h3><div id="before"></div></div>
+    <div><h3>After (recommended: Notches)</h3><div id="after"></div></div>
+  </div>
+
+  <h2 class="sec">The three variants (live, so tap them)</h2>
+  <div class="toolbar">
+    <label><input type="checkbox" id="rm"> Reduced motion</label>
+    <label><input type="checkbox" id="fail"> Make the next save fail</label>
+    <label><input type="checkbox" id="dark"> Dark sheet color for the class (#1f6feb)</label>
+  </div>
+  <div class="grid" id="variants"></div>
+
+  <h2 class="sec">Recommendation: Notches</h2>
+  <div class="card">
+    <p style="margin:0">Every change is one tap, and each cell is a ~31×40px target on a 390px phone. A swipe on a range input can grab the page’s scroll instead, and it’s fiddly with a thumb. 10% steps are as precise as a student’s own guess. Tapping the cell that ends the bar steps back one, so going from 10% to 0 is also one tap. The slider suits people who want 5% steps. The stepper is the most explicit, but it takes up to ten taps.</p>
+  </div>
+
+  <h2 class="sec">Switching variants</h2>
+  <div class="card">
+    <p style="margin:0 0 6px"><b>For everyone:</b> change the default in <code>src/components/progress-value.ts</code>:</p>
+    <pre>export const DEFAULT_PROGRESS_VARIANT: ProgressVariant = 'notches'; // or 'slider' | 'stepper'</pre>
+    <p style="margin:6px 0 0"><b>To try one on a device:</b> open the app with <code>?progress=slider</code> (or <code>notches</code>, <code>stepper</code>). The choice is remembered in localStorage. <code>?progress=</code> clears it.</p>
+  </div>
+</div>
+
+<script>
+const ICON = { check: 'M5 12.5l4.5 4.5L19 7.5', close: 'M6 6l12 12M18 6L6 18', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14' };
+const icon = (n, s = 22) => `<svg class="icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+// Same rules as src/components/progress-value.ts
+const clamp = (n) => Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
+const upTen = (n) => Math.ceil(clamp(n) / 10) * 10;
+const notchValue = (cur, cell) => { const to = clamp((cell + 1) * 10); return to === upTen(cur) ? to - 10 : to; };
+const stepValue = (cur, d) => { const c = clamp(cur); return clamp(d > 0 ? Math.floor(c / 10) * 10 + 10 : Math.ceil(c / 10) * 10 - 10); };
+const label = (n) => { const v = clamp(n); return v === 0 ? 'Not started' : v === 100 ? 'Finished' : `${v}%`; };
+
+function head(color) {
+  return `<div class="modal-grip"></div><div class="modal-head"><div class="item-head" style="--c:${color}"><span class="edge"></span><div><div class="item-kind">Project</div><h2 class="item-title">Portfolio</h2><div class="item-when">Due Tuesday, Dec 29, 4:00am</div></div></div><button type="button" class="icon-button close" aria-label="Close">${icon('close')}</button></div>`;
+}
+function actions() {
+  return `<div class="sheet-actions"><button type="button" class="btn block done-btn primary">${icon('check')}Mark done</button><div class="secondary"><button type="button" class="btn">${icon('edit', 18)}Edit</button></div></div>`;
+}
+function fields() {
+  return `<div class="item-fields"><div class="field"><span class="field-label">Class</span><span class="field-value"><a href="#" onclick="return false">ARTG 2250 Design Process</a></span></div><div class="field"><span class="field-label">Details</span><span class="field-value">Six case studies, final PDF</span></div></div>`;
+}
+
+let titleSeq = 0;
+function mount(el, variant, color, start = 40) {
+  let shown = start, saved = start, timer = null;
+  const log = el.querySelector('.log');
+  const box = el.querySelector('.pc-mount');
+  const id = `pc-title-${++titleSeq}`;
+  function write(to) {
+    timer = null;
+    if (to === saved) return;
+    const before = saved; saved = to;
+    log.textContent = `Saving ${to}%…`;
+    setTimeout(() => {
+      if (document.getElementById('fail').checked) {
+        document.getElementById('fail').checked = false;
+        saved = before; shown = before; render('Couldn’t save that. Check your connection and try again.');
+        log.textContent = `Save failed, back to ${before}%`;
+      } else log.textContent = `Saved ${to}% (one write)`;
+    }, 300);
+  }
+  function set(n) {
+    shown = clamp(n); render('');
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => write(shown), 450);
+  }
+  function render(error) {
+    let ctl = '';
+    if (variant === 'notches') {
+      ctl = `<div class="pc-notches" role="group" aria-labelledby="${id}">` + Array.from({ length: 10 }, (_, i) => `<button type="button" class="pc-notch${shown >= (i + 1) * 10 ? ' on' : shown > i * 10 ? ' part' : ''}" aria-label="${(i + 1) * 10}%" aria-pressed="${shown >= (i + 1) * 10}" data-i="${i}"></button>`).join('') + `</div>`;
+    } else if (variant === 'slider') {
+      ctl = `<input class="pc-slider" type="range" min="0" max="100" step="5" value="${shown}" aria-labelledby="${id}" aria-valuetext="${label(shown)}">`;
+    } else {
+      ctl = `<div class="pc-stepper"><button type="button" class="pc-step" data-d="-1" aria-label="Less, 10%" ${shown === 0 ? 'disabled' : ''}>${icon('minus', 18)}</button><div class="pc-track" role="progressbar" aria-labelledby="${id}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${shown}"><span class="pc-fill"></span></div><button type="button" class="pc-step" data-d="1" aria-label="More, 10%" ${shown === 100 ? 'disabled' : ''}>${icon('plus', 18)}</button></div>`;
+    }
+    const existingSlider = box.querySelector('.pc-slider');
+    if (variant === 'slider' && existingSlider && !error) {
+      // keep the native thumb under the finger while dragging
+      const root = box.querySelector('.progress-ctl');
+      root.style.setProperty('--p', `${shown}%`); root.classList.toggle('full', shown === 100);
+      root.querySelector('.pc-value').textContent = label(shown);
+      existingSlider.setAttribute('aria-valuetext', label(shown));
+      const e = root.querySelector('.pc-error'); if (e) e.remove();
+      return;
+    }
+    box.innerHTML = `<div class="progress-ctl is-${variant}${shown === 100 ? ' full' : ''}" style="--c:${color};--p:${shown}%" data-progress="${shown}"><div class="pc-head"><span class="pc-title" id="${id}">Progress</span><output class="pc-value" aria-live="polite">${label(shown)}</output></div>${ctl}${error ? `<p class="error pc-error" role="alert">${error}</p>` : ''}</div>`;
+    box.querySelectorAll('.pc-notch').forEach((b) => b.onclick = () => set(notchValue(shown, +b.dataset.i)));
+    box.querySelectorAll('.pc-step').forEach((b) => b.onclick = () => set(stepValue(shown, +b.dataset.d)));
+    const s = box.querySelector('.pc-slider'); if (s) s.oninput = () => set(+s.value);
+  }
+  render('');
+}
+
+const VARIANTS = [
+  ['notches', 'Notches', 'Ten 10% cells. One tap fills up to a cell, and tapping the last filled cell steps back one. Big thumb targets and one write per change. Precision is 10%.', true],
+  ['slider', 'Slider', 'A native range in 5% steps, with the track filled in the class color. The finest control and the most familiar, but dragging on a phone sheet is fiddlier and 5% steps are more than most need.'],
+  ['stepper', 'Stepper', '− and + by 10% around a bar. The most explicit, and it never mis-taps, but 0 → 100 takes ten taps and the bar can’t be tapped directly.'],
+];
+function drawVariants() {
+  const color = document.getElementById('dark').checked ? '#1f6feb' : '#e7833b';
+  const root = document.getElementById('variants');
+  root.innerHTML = VARIANTS.map(([v, name, desc, rec]) => `<section class="variant" data-v="${v}"><h3>${name}${rec ? ' <span class="badge">Recommended</span>' : ''}</h3><p class="desc">${desc}</p><div class="modal">${head(color)}${fields()}<div class="pc-mount"></div>${actions()}</div><div class="log"></div></section>`).join('');
+  root.querySelectorAll('.variant').forEach((el) => mount(el, el.dataset.v, color));
+  const after = document.getElementById('after');
+  after.innerHTML = `<div class="modal">${head(color)}${fields()}<div class="pc-mount"></div>${actions()}</div><div class="log"></div>`;
+  mount(after, 'notches', color);
+  document.getElementById('before').innerHTML = `<div class="modal">${head(color)}<div class="item-fields"><div class="field"><span class="field-label">Class</span><span class="field-value"><a href="#" onclick="return false">ARTG 2250 Design Process</a></span></div><div class="field"><span class="field-label">Progress</span><span class="field-value"><progress max="100" value="40"></progress> 40%</span></div><div class="field"><span class="field-label">Details</span><span class="field-value">Six case studies, final PDF</span></div></div>${actions()}</div>`;
+}
+document.getElementById('dark').onchange = drawVariants;
+document.getElementById('rm').onchange = (e) => document.body.classList.toggle('rm', e.target.checked);
+drawVariants();
+</script>
+</body>
+</html>

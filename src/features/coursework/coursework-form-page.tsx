@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { progressSaved } from '../../components/progress-control';
 import { flushSync } from 'react-dom';
 import type { Tables } from '../../../shared/database.types';
 import { classOccurrences, type Occurrence } from '../../../shared/recurrence';
@@ -63,6 +64,7 @@ export function CourseworkFormPage({ id }: { id?: string }) {
         return setState(meeting && kind === 'exam' ? { ...fresh, duration: String(minutesOf(meeting)) } : fresh);
       }
       setTimeTouched(true);
+      await progressSaved(); // a progress tap on the sheet just before Edit is written first, so the form shows it
       const { data, error } = await supabase.from('coursework').select('*').eq('id', id).single();
       if (error || !data) return setError(error?.message ?? 'Not found');
       if (!cls.some((c) => c.id === data.class_id)) {

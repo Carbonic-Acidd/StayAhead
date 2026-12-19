@@ -2,11 +2,13 @@ import { useRef, useState, type CSSProperties } from 'react';
 import { Field } from '../../components/field';
 import { Icon } from '../../components/icon';
 import { Modal } from '../../components/modal';
+import { ProgressControl } from '../../components/progress-control';
 import { eraseItem } from '../../lib/erase';
 import { OFFLINE_EDIT, useOnline } from '../../lib/online';
 import { formatDate, formatDateTime, formatDuration, formatTime, WEEKDAY_NAMES } from '../../lib/format';
 import { todayIn } from '../../../shared/time';
 import { Link, navigate } from '../../lib/router';
+import { supabase } from '../../lib/supabase';
 import type { CalendarItem } from './build-items';
 import { canUndoQuickAdd, undoQuickAdd } from './actions';
 
@@ -105,13 +107,21 @@ export function ItemPopup({ item, tz, onClose, onChanged, onComplete, onUndoFail
         )}
         {cw && item.cls && <Field label="Class"><Link to={`/classes/${item.cls.id}`}>{item.cls.name}</Link></Field>}
         {cw?.duration_minutes != null && item.type === 'exam' && <Field label="Length">{formatDuration(cw.duration_minutes)}</Field>}
-        {cw?.kind === 'project' && cw.progress != null && (
+        {cw?.kind === 'project' && item.isCompleted && cw.progress != null && (
           <Field label="Progress"><progress max={100} value={cw.progress} /> {cw.progress}%</Field>
         )}
         <Field label="Details">{cw?.details}</Field>
         <Field label="Notes">{ev?.notes}</Field>
         <Field label="Link">{ev?.link && <a href={ev.link} target="_blank" rel="noreferrer">{ev.link}</a>}</Field>
       </div>
+      {cw?.kind === 'project' && !item.isCompleted && (
+        // Set right here, without opening the form; like Mark done it isn't an edit, so quick-add Undo stays.
+        <ProgressControl value={cw.progress} color={item.color} disabled={locked} onSave={async (progress) => {
+          const { error } = await supabase.from('coursework').update({ progress }).eq('id', cw.id);
+          if (error) throw error;
+          onChanged();
+        }} onError={onUndoFailed} />
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       {offline && <p className="offline-note" role="status">{OFFLINE_EDIT}</p>}
       <div className="sheet-actions">
