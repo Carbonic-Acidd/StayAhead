@@ -21,6 +21,7 @@ import { ItemPopup } from './item-popup';
 import { Agenda } from './list-view';
 import { MonthView } from './month-view';
 import { rangeTitle, step, visibleRange, type View } from './range';
+import { useTurn } from './turn';
 import { useCalendarData } from './use-calendar-data';
 
 const TYPE_LABELS: Record<string, string> = { class: 'Classes', assignment: 'Assignments', quiz: 'Quizzes', exam: 'Exams', project: 'Projects', event: 'Events' };
@@ -71,6 +72,9 @@ export function CalendarPage({ tools }: { tools?: ReactNode }) {
     const timer = setTimeout(() => setInking(false), 600);
     return () => clearTimeout(timer);
   }, [inking]);
+
+  // Turning the calendar: the new grid and title come in from the way you went (turn.ts). Not on the first draw.
+  const { pageRef, titleRef } = useTurn(view, anchor, !!profile);
 
   // An erased quick add leaves at once, before its delete is back from the server.
   const gone = useHiddenItems();
@@ -177,9 +181,9 @@ export function CalendarPage({ tools }: { tools?: ReactNode }) {
   );
 
   return (
-    <div className={`page wide${!data && !error ? ' sketching' : inking ? ' inking' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div ref={pageRef} className={`page wide${!data && !error ? ' sketching' : inking ? ' inking' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <header className="cal-head">
-        <h1 className="cal-h1 display" aria-live="polite">{title}</h1>
+        <h1 ref={titleRef} className="cal-h1 display" aria-live="polite">{title}</h1>
         <div className="cal-nav">
           <div className="seg" role="group" aria-label="View">
             {(['month', 'week', 'day'] as View[]).map((v) => (
