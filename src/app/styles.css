@@ -887,6 +887,45 @@ button.agenda-date { min-height: 32px; align-items: center; }
 .item-when { color: var(--ink); margin-top: 4px; font-size: var(--text-md); }
 .item-fields { margin: 18px 0 4px; }
 .item-fields progress { accent-color: var(--ink); vertical-align: middle; }
+/* Project progress on the sheet (src/components/progress-control.tsx). Filled in the item's color; three variants. */
+.progress-ctl { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+.pc-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.pc-title { color: var(--ink-soft); font-size: 0.875rem; }
+.pc-value { font-weight: 800; font-variant-numeric: tabular-nums; }
+.progress-ctl.full .pc-value { color: var(--ok); }
+/* Notches: ten cells of 10%, one tap fills up to a cell. */
+.pc-notches { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.pc-notch {
+  height: 40px; min-width: 0; padding: 0; border-radius: 6px;
+  border: 1.5px solid var(--rule); background: var(--sheet-2);
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.pc-notch.on { background: var(--c); border-color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
+.pc-notch.part { background: linear-gradient(90deg, var(--c) 50%, var(--sheet-2) 50%); border-color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
+.pc-notch:active:not(:disabled) { transform: scaleY(0.88); }
+.pc-notch:disabled { opacity: 0.55; }
+/* Slider: a native range, 5% steps, its track filled up to the thumb. */
+.pc-slider {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 36px; margin: 0;
+  background: transparent; touch-action: pan-y;
+}
+.pc-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--c) var(--p), var(--sheet-2) var(--p)); border: 1.5px solid var(--rule); }
+.pc-slider::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--c) var(--p), var(--sheet-2) var(--p)); border: 1.5px solid var(--rule); }
+.pc-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10.5px; border-radius: 50%; background: var(--sheet); border: var(--line) solid var(--outline); box-shadow: var(--drop); }
+.pc-slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--sheet); border: var(--line) solid var(--outline); box-shadow: var(--drop); }
+.pc-slider:disabled { opacity: 0.55; }
+/* Stepper: − and + by 10 around a bar. */
+.pc-stepper { display: flex; align-items: center; gap: 10px; }
+.pc-step {
+  flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 1.5px solid var(--rule); border-radius: var(--r-control); background: var(--sheet); color: var(--ink);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.pc-step:active:not(:disabled) { transform: translateY(1px); }
+.pc-step:disabled { color: var(--ink-faint); opacity: 0.55; }
+.pc-track { flex: 1; height: 12px; border-radius: 6px; background: var(--sheet-2); border: 1.5px solid var(--rule); overflow: hidden; }
+.pc-fill { display: block; height: 100%; width: var(--p); background: var(--c); transition: width 220ms var(--ease); }
+.pc-error { margin: 8px 0 0; }
 .sheet-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
 .sheet-actions .secondary { display: flex; gap: 8px; flex-wrap: wrap; }
 .sheet-actions .secondary .btn { flex: 1; }
