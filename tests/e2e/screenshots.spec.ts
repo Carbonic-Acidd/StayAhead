@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { addDays, todayIn, weekdayOf, zonedToUtc } from '../../shared/time';
+import { makePdf } from '../fixtures/make-pdf';
 
 // Picture proof for PRs: one shot of each main screen at phone and laptop width.
 // Writes to $SCREENSHOT_DIR (default screenshots/) as <project>-<screen>.png. Run alone with `npm run screenshots`;
@@ -146,6 +147,23 @@ test('screenshots of the main screens', async ({ page }, info) => {
     await page.getByRole('button', { name: 'Change Calendar Feed link' }).click();
     await page.locator('#canvas').screenshot({ path: `${DIR}/${info.project.name}-settings-canvas-edit.png`, animations: 'disabled' });
     await page.unroute('**/api/canvas-feed');
+  });
+
+  // A syllabus dropped on the Classes page's tile, while it's being read (the read is held so it never finishes).
+  await test.step('syllabus-reading', async () => {
+    await page.route('**/api/syllabus-draft', () => {});
+    await page.goto('/classes');
+    await page.locator('.notebook-add input[type=file]').setInputFiles({ name: 'syllabus.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makePdf(['Screenshot syllabus'])) });
+    await expect(page.getByText('Reading syllabus.pdf').first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${DIR}/${info.project.name}-syllabus-reading.png`, animations: 'disabled' });
+    await page.unroute('**/api/syllabus-draft');
+    // The PDF was uploaded to the drafts folder before the held read: remove it.
+    const { data: drafts } = await service.storage.from('syllabi').list(`${DEV_USER_ID}/drafts`);
+    for (const d of drafts ?? []) {
+      const { data: files } = await service.storage.from('syllabi').list(`${DEV_USER_ID}/drafts/${d.name}`);
+      if (files?.some((f) => f.name === 'syllabus.pdf')) await service.storage.from('syllabi').remove([`${DEV_USER_ID}/drafts/${d.name}/syllabus.pdf`]);
+    }
   });
 
   // No signal: the built app (the preview server; the dev server's service worker saves nothing) was opened once,

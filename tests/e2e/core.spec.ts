@@ -605,7 +605,7 @@ test('classes page: the semester header is one compact row, and its menu opens o
   await expect(page).toHaveURL(/\/semesters\/a0000000-0000-0000-0000-000000000001$/);
 });
 
-test('new class from its syllabus: the tile opens a filled form, Save attaches the file and queues its dates', async ({ page }) => {
+test('new class from its syllabus: a reading screen until the form opens filled in, Save attaches the file and queues its dates', async ({ page }) => {
   const NAME = 'ZZZZ 9999 E2E Physics';
   const cleanup = async () => {
     const { data } = await service.from('classes').select('id').eq('user_id', DEV_USER_ID).eq('name', NAME);
@@ -619,11 +619,21 @@ test('new class from its syllabus: the tile opens a filled form, Save attaches t
   ]);
   try {
     await signIn(page);
-    // Dropped (here: chosen) on the Classes page's syllabus tile, it opens the New class form and fills it in.
+    // Dropped (here: chosen) on the Classes page's syllabus tile, it's read on a reading screen (the read is held here),
+    // with no form to fill yet; once read, the New class form opens filled in.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/syllabus-draft', async (r) => (await held, r.fallback()));
     await page.goto('/classes');
     await page.locator('.notebook-add input[type=file]').setInputFiles({ name: 'e2e-syllabus.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf) });
     await expect(page).toHaveURL(/\/classes\/new\?semester=/);
+    await expect(page.getByRole('status').filter({ hasText: 'Reading e2e-syllabus.pdf…' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'New class' })).toBeVisible();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    release();
     await expect(page.locator('.syllabus-drop-status')).toContainText('Filled in from e2e-syllabus.pdf');
+    await expect(page.locator('.syllabus-reading-screen')).toHaveCount(0);
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue(NAME);
     await expect(page.getByPlaceholder('Building and room')).toHaveValue('Snell Library 108');
     await expect(page.getByLabel('Teacher’s name')).toHaveValue('Dr. Test Person');
@@ -644,6 +654,44 @@ test('new class from its syllabus: the tile opens a filled form, Save attaches t
   } finally {
     await cleanup();
   }
+});
+
+test('new class from its syllabus: a PDF that can’t be read opens the empty form with the reason', async ({ page }) => {
+  await signIn(page);
+  await page.route('**/api/syllabus-draft', (r) => r.fulfill({ status: 500, json: { error: 'boom' } }));
+  await page.goto('/classes');
+  await page.locator('.notebook-add input[type=file]').setInputFiles({ name: 'e2e-unreadable.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makePdf(['Nothing here'])) });
+  await expect(page.locator('.syllabus-drop-status')).toContainText('Couldn’t read that PDF');
+  await expect(page.locator('.syllabus-reading-screen')).toHaveCount(0);
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  const { data } = await service.storage.from('syllabi').list(`${DEV_USER_ID}/drafts`);
+  for (const d of data ?? []) {
+    const { data: files } = await service.storage.from('syllabi').list(`${DEV_USER_ID}/drafts/${d.name}`);
+    if (files?.some((f) => f.name === 'e2e-unreadable.pdf')) await service.storage.from('syllabi').remove([`${DEV_USER_ID}/drafts/${d.name}/e2e-unreadable.pdf`]);
+  }
+});
+
+test('new class from its syllabus: Cancel on the reading screen goes back to Classes without asking, even as the read lands', async ({ page }) => {
+  await signIn(page);
+  const dialogs: string[] = [];
+  page.on('dialog', (d) => (dialogs.push(d.message()), void d.dismiss()));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/syllabus-draft', async (r) => (await held, r.fallback()));
+  await page.goto('/classes');
+  const asked = page.waitForRequest('**/api/syllabus-draft'); // the upload is done once the read is asked for
+  await page.locator('.notebook-add input[type=file]').setInputFiles({ name: 'e2e-cancel.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makePdf(['ZZZZ 9998 E2E Cancel'])) });
+  await asked;
+  await expect(page.getByRole('status').filter({ hasText: 'Reading e2e-cancel.pdf…' })).toBeVisible();
+  // Read and filled behind the screen, the check is being stamped on: nothing was typed yet, so Cancel doesn't ask.
+  release();
+  await expect(page.locator('.syllabus-reading-screen.done')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/\/classes$/);
+  expect(dialogs).toEqual([]);
+  const { data } = await service.storage.from('syllabi').list(`${DEV_USER_ID}/drafts`);
+  for (const d of data ?? []) await service.storage.from('syllabi').remove([`${DEV_USER_ID}/drafts/${d.name}/e2e-cancel.pdf`]);
 });
 
 test('light and dark: light by default, the choice follows the account', async ({ page }) => {

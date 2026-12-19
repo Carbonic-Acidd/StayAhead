@@ -15,6 +15,7 @@ import { allowLeave, canLeave, Link, navigate, useLeaveGuard, useSearchParams } 
 import { supabase } from '../../lib/supabase';
 import { useSavedColors } from '../../lib/use-saved-colors';
 import { groupKey, groupsOf, pickedSections, pickMessage, SectionPicker, sectionLine, type Picks } from './section-picker';
+import { SyllabusReading } from './syllabus-reading';
 
 // showRoom is UI-only: the office hours' Location field was opened. Meetings use the class's Location (a meeting
 // room saved before is kept as it is, just not shown); the teacher's phone likewise. A meeting read from a syllabus
@@ -51,8 +52,11 @@ const AT_PICKER = -2;
 // Office hours opened and left as they came are ignored on save, so they never block saving.
 const isBlank = (p: Pattern) => p.kind === 'office_hours' && !p.weekdays.length && !p.location.trim() && p.start_time === '10:00' && p.end_time === '11:00';
 
-// A PDF dropped on the Classes page's syllabus tile, waiting for the New class form to read it.
+// A PDF dropped on the Classes page's syllabus tile, waiting for the New class form to read it. The form stays behind
+// a large reading screen until it's filled in; once read, the screen holds FINISH_MS for its check, then the form rises in.
 let droppedSyllabus: File | null = null;
+const FINISH_MS = 800; // .syllabus-reading-screen.done: the check lands, then the screen lifts away by 800ms
+const REVEAL_MS = 700;
 export function newClassFromSyllabus(file: File, semesterId: string) {
   droppedSyllabus = file;
   navigate(`/classes/new?semester=${semesterId}`);
@@ -79,11 +83,16 @@ export function ClassFormPage({ id }: { id?: string }) {
   // The draft fitted that date to the semester and meeting weekdays and it hasn't been edited, so a pick or another semester re-fits it.
   const [fitted, setFitted] = useState<ClassDraft['datesFitted']>({ start: false, end: false });
   const formRef = useRef<HTMLFormElement>(null);
+  // The dropped PDF's reading screen, known from the first render so the empty form never flashes before it.
+  const [reading, setReading] = useState<{ file: string; done: boolean } | null>(() => (!id && droppedSyllabus ? { file: droppedSyllabus.name, done: false } : null));
+  const [revealed, setRevealed] = useState(false);
+  // Filled fields waiting to glow: they glow once the form is on screen (after the reading screen, if there was one).
+  const [glowAt, setGlowAt] = useState(0);
 
-  // Stable (setters only), so a PDF dropped on the Classes page can start it once the form has loaded.
+  // Stable (setters only), so a PDF dropped on the Classes page can start it once the form has loaded. True once filled in.
   const fillFromSyllabus = useCallback(async (file: File | undefined, semesterId: string) => {
-    if (!file) return;
-    if (file.type !== 'application/pdf') return setFill({ busy: false, text: 'Please choose a PDF.' });
+    if (!file) return false;
+    if (file.type !== 'application/pdf') return (setFill({ busy: false, text: 'Please choose a PDF.' }), false);
     setFill({ busy: true, text: `Reading ${file.name}…` });
     try {
       const { data } = await supabase.auth.getUser();
@@ -107,18 +116,28 @@ export function ClassFormPage({ id }: { id?: string }) {
       setFitted(d.datesFitted);
       setDirty(true);
       setDraftPath(path);
-      // The filled fields glow one after another, top to bottom, once they have rendered.
-      requestAnimationFrame(() => formRef.current?.querySelectorAll<HTMLElement>('input:not([type=file], [type=radio], [type=checkbox], [type=hidden]), select, textarea, .section-option, .weekdays [aria-pressed=true]').forEach((el, i) => {
-        el.style.animationDelay = `${i * 60}ms`;
-        el.classList.add('glow');
-        setTimeout(() => el.classList.remove('glow'), 1200 + i * 60);
-      }));
+      setGlowAt(Date.now());
       setFill({ busy: false, text: hasSections ? `Filled in from ${file.name}. Pick your section, check the rest, then Save. Its exams and due dates go to your Inbox after you save.` : filledText(file.name) });
+      return true;
     } catch (err) {
       console.error(err);
       setFill({ busy: false, text: 'Couldn’t read that PDF. Try another file, or fill the class in yourself.' });
+      return false;
     }
   }, []);
+
+  // The filled fields glow one after another, top to bottom, once the form is on screen (as it rises in, a beat later).
+  const formShown = !!state && !reading;
+  useEffect(() => {
+    if (!glowAt || !formShown) return;
+    setGlowAt(0);
+    const start = revealed ? 180 : 0;
+    formRef.current?.querySelectorAll<HTMLElement>('input:not([type=file], [type=radio], [type=checkbox], [type=hidden]), select, textarea, .section-option, .weekdays [aria-pressed=true]').forEach((el, i) => {
+      el.style.animationDelay = `${start + i * 60}ms`;
+      el.classList.add('glow');
+      setTimeout(() => el.classList.remove('glow'), start + 1200 + i * 60);
+    });
+  }, [glowAt, formShown, revealed]);
 
   useEffect(() => {
     (async () => {
@@ -148,13 +167,45 @@ export function ClassFormPage({ id }: { id?: string }) {
   }, [id, presetSemester]);
 
   const readySemester = !id && state ? state.semesterId : '';
+  const noSemester = !id && !!state && !state.semesterId;
+  useEffect(() => {
+    if (noSemester) droppedSyllabus = null; // nowhere to put it: don't keep it for the next New class
+  }, [noSemester]);
   useEffect(() => {
     if (!readySemester || !droppedSyllabus) return;
     const file = droppedSyllabus;
     droppedSyllabus = null; // taken once, also under StrictMode's second effect run
-    void fillFromSyllabus(file, readySemester);
+    void fillFromSyllabus(file, readySemester).then((filled) => {
+      // Not read: straight to the empty form, with the message under the syllabus tile.
+      if (!filled) return setReading(null);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setReading(null);
+      setReading({ file: file.name, done: true });
+      setTimeout(() => {
+        setReading(null);
+        setRevealed(true);
+        setTimeout(() => setRevealed(false), REVEAL_MS);
+      }, FINISH_MS);
+    });
   }, [readySemester, fillFromSyllabus]);
 
+  // The form's bar stays put from the reading screen to the filled form; only what's under it changes.
+  const formBar = (
+    <div className="form-bar">
+      {/* While reading, nothing on screen was typed yet (even if the read just filled the form behind it): no "leave?" ask. */}
+      <button type="button" className="text-button" onClick={() => (reading ? (allowLeave(), true) : canLeave()) && history.back()}>Cancel</button>
+      <h1 className="display">{id ? 'Edit class' : 'New class'}</h1>
+      <button type="submit" className="btn primary small" disabled={busy || !!reading}>Save</button>
+    </div>
+  );
+  // While semesters load too, so the screen doesn't restart once they're in.
+  if (reading && (!state || semesters.length)) {
+    return (
+      <form ref={formRef} className="form page reading" onSubmit={(e) => e.preventDefault()}>
+        {formBar}
+        <SyllabusReading file={reading.file} done={reading.done} />
+      </form>
+    );
+  }
   if (!state) return error ? <div className="page"><p className="error">{error}</p></div> : <Squiggle />;
   if (!semesters.length) {
     return (
@@ -346,12 +397,8 @@ export function ClassFormPage({ id }: { id?: string }) {
     });
 
   return (
-    <form ref={formRef} className="form page" onSubmit={submit}>
-      <div className="form-bar">
-        <button type="button" className="text-button" onClick={() => canLeave() && history.back()}>Cancel</button>
-        <h1 className="display">{id ? 'Edit class' : 'New class'}</h1>
-        <button type="submit" className="btn primary small" disabled={busy}>Save</button>
-      </div>
+    <form ref={formRef} className={`form page${revealed ? ' revealed' : ''}`} onSubmit={submit}>
+      {formBar}
       {!id && (
         <>
           <label className="syllabus-drop" aria-busy={fill.busy} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void fillFromSyllabus(e.dataTransfer.files[0], state.semesterId))}>
