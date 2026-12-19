@@ -66,6 +66,7 @@ describe('dueWhen', () => {
     expect(dueWhen(at('2026-12-18', '09:00'), TODAY, TZ, NOW, true)).toBe('Tomorrow, 9am');
     expect(dueWhen(at('2026-12-21', '10:30'), TODAY, TZ, NOW, true)).toBe('Mon, 10:30am');
     expect(dueWhen(at('2026-12-15', '23:59'), TODAY, TZ, NOW, true)).toBe('Dec 15');
+    expect(dueWhen(at(TODAY, '09:00'), TODAY, TZ, NOW, false)).toBe('9am'); // missed this morning: the time, not today's date
   });
 });
 

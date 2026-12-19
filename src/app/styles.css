@@ -952,7 +952,8 @@ button.agenda-date { min-height: 32px; align-items: center; }
 .due-side.due-v-countdown .due-when { display: none; } /* the badge says how long; no room for both */
 .due-side.due-v-days .due-group + .due-group { margin-top: 10px; }
 .due-side .due-day { margin: 0 10px 3px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
-.due-side .due-stamp, .due-side .due-group.late .due-stamp { width: 38px; padding: 7px 0; background: none; }
+.due-side .due-stamp, .due-side .due-group.late .due-stamp { width: 42px; padding: 7px 0; background: none; }
+.due-side .due-stamp-day { font-size: 0.6875rem; letter-spacing: 0; } /* "TODAY" fits the narrow stamp */
 .due-side .due-stamp-num { font-size: var(--text-md); }
 .due-side.due-v-ledger .due-group + .due-group { border-top: 1px solid var(--rule); }
 .due-side.due-v-ledger .due-rows > li { box-shadow: inset 3px 0 0 var(--c); }

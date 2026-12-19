@@ -48,11 +48,11 @@ export function dueIn(due: Date, now: Date, tz: string): string {
 
 /**
  * The when line for a row: the time, with the day too where no day heading sits above it. Overdue rows show just the
- * date they were due ("Dec 15"): their section, stamp or badge already says late.
+ * date they were due ("Dec 15"), or the time if that was earlier today: their section, stamp or badge already says late.
  */
 export function dueWhen(due: Date, today: string, tz: string, now: Date, withDay: boolean): string {
   const day = utcToZoned(due, tz).date;
-  if (due < now) return formatDate(day, { month: 'short', day: 'numeric' });
+  if (due < now) return day === today ? formatTime(due, tz) : formatDate(day, { month: 'short', day: 'numeric' });
   if (!withDay) return formatTime(due, tz);
   const label = day === today ? 'Today' : day === addDays(today, 1) ? 'Tomorrow' : formatDate(day, daysBetween(today, day) < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' });
   return `${label}, ${formatTime(due, tz)}`;
