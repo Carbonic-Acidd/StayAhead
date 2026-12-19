@@ -402,6 +402,9 @@ test('Due soon drops what you mark done and gets it back when undone', async ({ 
   try {
     await signIn(page);
     const due = page.getByRole('region', { name: 'Due soon' });
+    // Under its day's heading, with its class code and type beside the title, and only the time (the day is the heading).
+    await expect(due.getByRole('heading', { level: 3, name: /^Tomorrow/ })).toBeVisible();
+    await expect(due.getByRole('button', { name: new RegExp(WORK) })).toHaveText(new RegExp(`${WORK}[A-Z]{2,5} ?\\d{4}.* · Assignment11:59pm$`));
     await due.getByRole('button', { name: new RegExp(WORK) }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Mark done' }).click();
     await expect(due.getByRole('button', { name: new RegExp(WORK) })).toHaveCount(0);
@@ -862,7 +865,8 @@ test('a class that meets twice a day: a quiz in the 3pm meeting takes only that 
   try {
     await signIn(page);
     await page.goto(`/?view=day&date=${day}`);
-    const meetings = page.getByRole('button', { name: new RegExp(`${NAME}(?! quiz)`) });
+    // The calendar's meeting blocks (on a laptop, Due soon in the sidebar names the class on the quiz's row too).
+    const meetings = page.getByRole('main').getByRole('button', { name: new RegExp(`${NAME}(?! quiz)`) });
     await expect(meetings).toHaveCount(2);
     await meetings.last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Exam or quiz' }).click();
