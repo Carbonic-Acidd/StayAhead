@@ -99,16 +99,30 @@ export function turnMotion(variant: TurnVariant, dir: TurnDirection): TurnMotion
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
 /** Plays the turn on the given elements, cancelling a turn still running on them (quick repeated presses). */
-export function playTurn(body: Element[], title: Element | null, dir: TurnDirection, variant: TurnVariant = turnVariant()): void {
-  if (typeof matchMedia !== 'undefined' && matchMedia(REDUCED).matches) return;
+export function playTurn(body: Element[], title: Element | null, dir: TurnDirection, variant: TurnVariant = turnVariant()): Animation[] {
+  if (typeof matchMedia !== 'undefined' && matchMedia(REDUCED).matches) return [];
   const m = turnMotion(variant, dir);
   const run = (el: Element, frames: Keyframe[], duration: number) => {
-    if (typeof el.animate !== 'function') return;
+    if (typeof el.animate !== 'function') return [];
     el.getAnimations().filter((a) => a.id === 'turn').forEach((a) => a.cancel());
-    el.animate(frames, { duration, easing: m.easing }).id = 'turn';
+    const a = el.animate(frames, { duration, easing: m.easing });
+    a.id = 'turn';
+    return [a];
   };
-  body.forEach((el) => run(el, m.body, m.duration));
-  if (title) run(title, m.title, m.titleDuration);
+  return [...body.flatMap((el) => run(el, m.body, m.duration)), ...(title ? run(title, m.title, m.titleDuration) : [])];
+}
+
+/**
+ * While a turn runs the page clips sideways (.turning), so a grid sliding in from the right never sticks out past the
+ * screen (iOS would let a quick second swipe pan the page; a laptop would flash a scrollbar). Off again once no turn is left.
+ */
+export function clipWhileTurning(page: Element, turns: Animation[]): void {
+  if (!turns.length) return;
+  page.classList.add('turning');
+  // A quicker second turn cancels these (settling them early), so only the last one left takes the clip off.
+  void Promise.allSettled(turns.map((a) => a.finished)).then(() => {
+    if (!page.getAnimations({ subtree: true }).some((a) => a.id === 'turn' && a.playState === 'running')) page.classList.remove('turning');
+  });
 }
 
 /**
@@ -130,7 +144,7 @@ export function useTurn(view: View, anchor: string, ready: boolean) {
     shown.current = key;
     if (!dir) return;
     const body = [...page.querySelectorAll(':scope > .month, :scope > .hg, :scope > .agenda, :scope > .week, :scope > .day-view')];
-    playTurn(body, titleRef.current, dir, variant);
+    clipWhileTurning(page, playTurn(body, titleRef.current, dir, variant));
   }, [key, ready, variant]);
   return { pageRef, titleRef };
 }

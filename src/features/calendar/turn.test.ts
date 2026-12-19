@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_TURN_VARIANT, playTurn, TURN_VARIANTS, turnDirection, turnKey, turnMotion, turnVariant } from './turn';
+import { clipWhileTurning, DEFAULT_TURN_VARIANT, playTurn, TURN_VARIANTS, turnDirection, turnKey, turnMotion, turnVariant } from './turn';
 
 describe('turnKey', () => {
   it('month view changes only with the month, not the selected day', () => {
@@ -115,5 +115,30 @@ describe('playTurn', () => {
     const grid = el();
     playTurn([grid as unknown as Element], null, 'next', 'page');
     expect(grid.animate).not.toHaveBeenCalled();
+  });
+});
+
+describe('clipWhileTurning', () => {
+  it('clips the page until the last turn is over', async () => {
+    let running = true;
+    const classes = new Set<string>();
+    const page = { classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) }, getAnimations: () => (running ? [{ id: 'turn', playState: 'running' }] : []) };
+    let done!: () => void;
+    const turn = { finished: new Promise<void>((r) => (done = r)) } as unknown as Animation;
+    clipWhileTurning(page as unknown as Element, [turn]);
+    expect(classes.has('turning')).toBe(true);
+    done();
+    await new Promise((r) => setTimeout(r));
+    expect(classes.has('turning')).toBe(true); // another turn still running
+    running = false;
+    const next = { finished: Promise.resolve() } as unknown as Animation;
+    clipWhileTurning(page as unknown as Element, [next]);
+    await new Promise((r) => setTimeout(r));
+    expect(classes.has('turning')).toBe(false);
+  });
+  it('does nothing when nothing played (reduced motion)', async () => {
+    const add = vi.fn();
+    clipWhileTurning({ classList: { add } } as unknown as Element, []);
+    expect(add).not.toHaveBeenCalled();
   });
 });

@@ -78,6 +78,9 @@ test('turning the calendar: the new period comes in from the way you went, and s
 
   await page.getByRole('button', { name: 'Next' }).click();
   await expect.poll(async () => (await turns()).map((t) => t.from.transform)).toEqual(['translateX(28px)', 'translateX(14px)']);
+  // The grid sliding in never makes the screen wider, and the page stops clipping once it's in.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator('.page.turning')).toHaveCount(0);
   expect((await turns())[0].cls).toMatch(/\bmonth\b/);
   await page.getByRole('button', { name: 'Previous' }).click();
   await expect.poll(async () => (await turns()).slice(2).map((t) => t.from.transform)).toEqual(['translateX(-28px)', 'translateX(-14px)']);
