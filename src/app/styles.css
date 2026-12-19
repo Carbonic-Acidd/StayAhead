@@ -874,6 +874,9 @@ button.agenda-date { min-height: 32px; align-items: center; }
 @keyframes hatch { to { background-position: 20px 0; } }
 .inking .chip, .inking .agenda-item, .inking .bar, .inking .dot, .inking .hg-block, .inking .hg-span { animation: ink-in 420ms var(--ease-draw) both; }
 @keyframes ink-in { from { clip-path: inset(0 100% 0 0); } }
+/* Turning to another period (turn.ts): the incoming grid slides or tilts in from the side; the page clips sideways while it
+   does, out to the 16px gutter (where supported), so it never widens the screen. */
+.page.turning { overflow-x: clip; overflow-clip-margin: 16px; }
 /* First run (no classes yet): one calm card that points to the Classes page. */
 .cal-start { margin-top: 16px; padding: 18px 18px 20px; max-width: 560px; }
 .cal-start h2 { font-size: var(--text-lg); font-weight: 800; }
